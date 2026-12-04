@@ -1,0 +1,25 @@
+# Build artifacts
+build/
+*.obj
+*.res
+*.exe
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# Local distribution & portable archives (published via GitHub Releases)
+dist/
+releases/
+
+# IDE, OS & Agent temporary files
+.vs/
+.vscode/
+.claude/
+*.user
+*.suo
+*.bak
+Thumbs.db
+Desktop.ini
+__pycache__/
+*.pyc

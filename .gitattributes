@@ -1,0 +1,17 @@
+# Default to LF line endings
+* text=auto eol=lf
+
+# Windows batch files require CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.rc text eol=crlf
+
+# Binary files
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.db binary
+*.exe binary
