@@ -2,6 +2,11 @@
 
 All notable changes to FindWord are documented in this file.
 
+## [0.4.1] - 2026-12-08
+
+- Added an optional mouse shortcut for selection lookup. Assign the Back or Forward side button in settings. The keyboard shortcut remains available.
+- Added a Windows portable package with the same 398,703-entry dictionary as v0.4.0, plus Chinese setup and upgrade instructions.
+
 ## [0.4.0] - 2026-12-05
 
 ### Editorial Oxford UI - Complete Visual Overhaul

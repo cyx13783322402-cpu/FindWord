@@ -8,6 +8,10 @@
 
 FindWord 是一款专为 Windows 打造的极简离线英汉词典工具，采用 C++17 / Win32 / SQLite 单文件静态编译架构，提供优雅的 Editorial 牛津书卷风界面与智能划词查询体验。
 
+**Windows 下载**　[下载 v0.4.1 便携版 ZIP（含词库）](../../releases/download/v0.4.1/FindWord-0.4.1-Portable.zip) · [安装、侧键设置与旧版升级指南](docs/MOUSE_BUTTONS.md)
+
+**第一次用鼠标查词**　解压后双击 `Start-FindWord.cmd`。右键任务栏右下角的 FindWord 托盘图标 → **快捷键设置** → **鼠标侧键**，选“后退侧键”或“前进侧键”，再点 **保存设置**。现在选中 `hello`，按刚绑定的侧键即可看到释义。默认快捷键 F2 也可使用。
+
 ---
 
 ## ✨ 核心亮点
@@ -45,14 +49,14 @@ FindWord 是一款专为 Windows 打造的极简离线英汉词典工具，采�
 ### 下载与安装
 
 #### 方式一：便携版（推荐）
-1. 从 [Releases](../../releases) 下载最新 `FindWord-0.4.0-Portable.zip`
+1. 下载 [FindWord-0.4.1-Portable.zip](../../releases/download/v0.4.1/FindWord-0.4.1-Portable.zip)
 2. 解压到任意目录（需写入权限）
 3. 双击 `Start-FindWord.cmd` 启动（已内置词库，开箱即用）
 4. 程序驻留系统托盘，选中英文单词按 F2 查词
 
 #### 方式二：单文件 EXE
-1. 从 [Releases](../../releases) 下载 `FindWord.exe`
-2. 首次启动右键托盘图标 → 设置 → 导入词库
+1. 下载 [FindWord.exe](../../releases/download/v0.4.1/FindWord.exe)
+2. 首次启动右键托盘图标 → 词库管理 → 导入词库…
 3. 可选择：
    - 使用项目提供的 `examples/sample_dictionary.csv`（33 个常用开发词汇）
    - 下载 [ECDICT](https://github.com/skywind3000/ECDICT) 完整词库（398,703 词条）
@@ -62,7 +66,7 @@ FindWord 是一款专为 Windows 打造的极简离线英汉词典工具，采�
 
 1. **查词**：选中英文单词，按快捷键（默认 F2），或按已绑定的鼠标侧键
 2. **关闭浮窗**：Esc 键或点击浮窗外部
-3. **打开设置**：右键托盘图标 → 设置
+3. **打开设置**：右键托盘图标 → 快捷键设置
 4. **修改快捷键**：设置窗口 → 点击快捷键输入框 → 按下新组合 → 保存设置
 5. **鼠标侧键查词**：右键托盘图标 → 快捷键设置 → 鼠标侧键，选择“后退侧键（XButton1）”或“前进侧键（XButton2）”，然后点击“保存设置”。默认关闭。启用后，选定侧键用于查词，另一枚侧键仍可导航。选择“关闭”并保存即可恢复原用途。
 6. **开机自启动**：设置窗口 → 勾选"开机自启动" → 保存设置
@@ -273,5 +277,6 @@ FindWord 维护 **155+ 项自动化检查**，覆盖核心功能、边界条件�
 
 ---
 
-**FindWord 0.4.0** - 传承牛津书卷气质，书写本地词典新篇章  
+**FindWord 0.4.1** - 传承牛津书卷气质，书写本地词典新篇章
+
 _Made with ❤️ for English learners and developers_
