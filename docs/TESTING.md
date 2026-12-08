@@ -161,11 +161,14 @@ build\startup_tests.exe
 
 ### 7. Integration Tests (`integration.exe`)
 **Coverage**: Full end-to-end desktop automation  
-**Checks**: 55
+**Checks**: 78 on a desktop with a supported clipboard
 
 **Key Scenarios**:
 - Application lifecycle: launch, tray icon detection, graceful exit
 - Global hotkey registration and conflict detection
+- Side-button lookup with XButton1 or XButton2, alongside the keyboard shortcut
+- Press and release delivery to the foreground app for unbound buttons, including after disabling the binding
+- Saved mouse binding on restart and the disabled default for older settings files
 - Settings window: open, modify hotkey, enable/disable options, save
 - Dictionary import: file dialog, progress tracking, success/failure handling
 - Text capture: Win32 EDIT control selection via UIA

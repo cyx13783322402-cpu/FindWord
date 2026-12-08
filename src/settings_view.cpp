@@ -3,6 +3,7 @@
 #include <commctrl.h>
 #include <filesystem>
 #include <algorithm>
+#include <vector>
 
 using std::min;
 using std::max;
@@ -429,6 +430,12 @@ void SettingsView::createControls(){
     SetWindowPos(hk,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED);
     SetWindowSubclass(hk,HotkeySubclass,1,0);
 
+    add(L"STATIC",L"鼠标侧键(&M)",SS_LEFT,MouseButtonLabelId);
+    HWND mouseButton=add(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,MouseButtonId);
+    for(const auto* choice:{L"关闭（默认）",L"后退侧键（XButton1）",L"前进侧键（XButton2）"})
+        SendMessageW(mouseButton,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(choice));
+    SendMessageW(mouseButton,CB_SETCURSEL,0,0);
+
     add(L"BUTTON",L"保存设置",BS_OWNERDRAW|WS_TABSTOP,SaveId);
 
     // Create checkboxes with autocheckbox style - subclass for custom paint only
@@ -440,7 +447,7 @@ void SettingsView::createControls(){
     HWND startupCheck=add(L"BUTTON",L"开机自启动（登录 Windows 后驻留托盘）",BS_AUTOCHECKBOX|WS_TABSTOP,StartupId);
     SetWindowSubclass(startupCheck,ToggleSubclass,2,0);
 
-    add(L"STATIC",L"选中英文单词，按快捷键查询。关闭此窗口后继续在托盘运行。",SS_NOPREFIX,FooterId);
+    add(L"STATIC",L"选中英文单词，按快捷键或已设置的侧键查词。关闭此窗口后继续在托盘运行。",SS_NOPREFIX,FooterId);
 
     // Setup button hover tracking
     for(auto id:{ImportId,RemoveId,SaveId})
@@ -475,11 +482,13 @@ void SettingsView::Layout(){
         {StatusId,44,287,550,40},
         {ProgressId,44,334,550,6},
         {HotkeyTitleId,44,383,550,24},
-        {HotkeyLabelId,44,429,114,24},
-        {HotkeyId,163,421,260,36},
-        {SaveId,441,421,153,36},
-        {CopyId,44,475,550,28},
-        {FallbackHintId,66,507,526,20},
+        {HotkeyLabelId,44,420,114,24},
+        {HotkeyId,163,413,260,36},
+        {MouseButtonLabelId,44,461,114,24},
+        {MouseButtonId,163,458,260,104},
+        {SaveId,441,453,153,36},
+        {CopyId,44,493,550,28},
+        {FallbackHintId,66,522,526,20},
         {StartupId,44,544,550,28},
         {FooterId,28,601,582,20}
     }){
@@ -524,6 +533,7 @@ void SettingsView::Update(const SettingsState& value){
     EnableWindow(GetDlgItem(window,RemoveId),!state.busy&&state.hasDictionary);
     EnableWindow(GetDlgItem(window,SaveId),!state.busy);
     EnableWindow(GetDlgItem(window,HotkeyId),!state.busy);
+    EnableWindow(GetDlgItem(window,MouseButtonId),!state.busy);
     EnableWindow(GetDlgItem(window,CopyId),!state.busy);
     EnableWindow(GetDlgItem(window,StartupId),!state.busy);
 
