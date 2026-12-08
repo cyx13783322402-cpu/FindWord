@@ -6,9 +6,9 @@ namespace fw {
 namespace settings {
 enum ControlId {
     ImportId=101,RemoveId=102,HotkeyId=103,SaveId=104,StatusId=105,
-    SourceId=106,CopyId=107,ProgressId=108,FileId=109,CountId=110,StartupId=111,
+    SourceId=106,CopyId=107,ProgressId=108,FileId=109,CountId=110,StartupId=111,MouseButtonId=112,
     BrandId=201,SubtitleId=202,DictionaryTitleId=203,HotkeyTitleId=204,
-    HotkeyLabelId=205,FallbackHintId=206,FooterId=207
+    HotkeyLabelId=205,FallbackHintId=206,FooterId=207,MouseButtonLabelId=208
 };
 }
 enum class StatusTone {Neutral,Success,Error};
