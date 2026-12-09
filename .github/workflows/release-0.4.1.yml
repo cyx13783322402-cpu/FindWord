@@ -1,0 +1,139 @@
+name: Publish FindWord v0.4.1
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release-0.4.1.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-findword-v0.4.1
+  cancel-in-progress: false
+
+env:
+  GH_REPO: cyx13783322402-cpu/FindWord
+  ZIP_NAME: FindWord-0.4.1-Portable.zip
+
+jobs:
+  inspect:
+    if: github.repository == 'cyx13783322402-cpu/FindWord' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == "v0.4.1" and .draft == false)')
+          if [[ -z "$release" ]]; then
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          else
+            jq -e --arg zip "$ZIP_NAME" '
+              (.prerelease == false) and
+              ([.assets[] | select(.state == "uploaded" and .size > 0) | .name] | contains([$zip, "FindWord.exe"]))
+            ' <<< "$release" || { echo 'The public release needs manual review.'; exit 1; }
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: inspect
+    if: needs.inspect.outputs.build == 'true'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build and run core tests
+        shell: cmd
+        run: |
+          call build.cmd stage
+          if errorlevel 1 exit /b 1
+          build\core_tests.exe
+      - name: Package the published v0.4.0 dictionary
+        shell: python {0}
+        run: |
+          import hashlib, io, pathlib, shutil, subprocess, sys, urllib.request, zipfile
+
+          url = "https://github.com/cyx13783322402-cpu/FindWord/releases/download/v0.4.0/FindWord-0.4.0-Portable.zip"
+          with urllib.request.urlopen(url, timeout=120) as response:
+              archive = response.read()
+          if hashlib.sha256(archive).hexdigest() != "2e1140e022e376bcc88dc6c12d1fec9d6661a1c7694b20e614982fb6b564809d":
+              raise ValueError("Unexpected v0.4.0 archive digest")
+          with zipfile.ZipFile(io.BytesIO(archive)) as source:
+              for member in ("data/dictionary.db", "ECDICT_LICENSE.txt"):
+                  path = pathlib.Path("build", pathlib.Path(member).name)
+                  path.write_bytes(source.read("FindWord-0.4.0-Portable/" + member))
+          exe = "build/release/FindWord.exe"
+          subprocess.run([sys.executable, "scripts/package_portable.py", "--exe", exe,
+                          "--dictionary", "build/dictionary.db", "--dictionary-license", "build/ECDICT_LICENSE.txt"], check=True)
+          shutil.copyfile(exe, "releases/FindWord.exe")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: findword-0.4.1
+          path: |
+            releases/FindWord-0.4.1-Portable.zip
+            releases/FindWord.exe
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: findword-0.4.1
+      - name: Stage both assets, verify their digests, and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python3 {0}
+        run: |
+          import hashlib, json, os, pathlib, subprocess
+
+          def gh(*args):
+              return subprocess.check_output(["gh", *args], text=True).strip()
+
+          repo = os.environ["GH_REPO"]
+          commit = os.environ["GITHUB_SHA"]
+          archive = pathlib.Path(os.environ["ZIP_NAME"])
+          exe = pathlib.Path("FindWord.exe")
+          tag = "v0.4.1"
+          marker = "<!-- findword-release-0.4.1 -->"
+          pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases"))
+          draft = next((r for page in pages for r in page if r["tag_name"] == tag), None)
+          matching = json.loads(gh("api", f"repos/{repo}/git/matching-refs/tags/{tag}"))
+          if any(r["ref"] == f"refs/tags/{tag}" for r in matching):
+              if gh("api", f"repos/{repo}/commits/{tag}", "--jq", ".sha") != commit:
+                  raise RuntimeError("The existing tag points to a different commit.")
+          if draft is None:
+              draft = json.loads(gh("api", "--method", "POST", f"repos/{repo}/releases",
+                  "-f", f"tag_name={tag}", "-f", f"target_commitish={commit}", "-F", "draft=true", "-f", "name=FindWord 0.4.1",
+                  "-f", f"body=解压便携包并双击 Start-FindWord.cmd。在托盘的“快捷键设置”中可绑定鼠标后退键或前进键查词。\n\n{marker}"))
+          if (not draft["draft"] or draft["target_commitish"] != commit or
+                  marker not in (draft["body"] or "") or draft["author"]["login"] != "github-actions[bot]"):
+              raise RuntimeError("Expected this workflow's draft for this commit.")
+
+          assets = {a["name"]: a for a in draft["assets"]}
+          if assets.keys() - {archive.name, exe.name}:
+              raise RuntimeError("The draft contains an unexpected asset.")
+          digests = {f.name: "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest() for f in (archive, exe)}
+          for name, digest in digests.items():
+              asset = assets.get(name)
+              if asset and asset["state"] == "uploaded" and asset.get("digest") == digest:
+                  continue
+              if asset:
+                  # Only repair this workflow's unpublished draft using this run's build.
+                  gh("api", "--method", "DELETE", f"repos/{repo}/releases/assets/{asset['id']}")
+              gh("release", "upload", tag, name)
+
+          release = json.loads(gh("api", f"repos/{repo}/releases/{draft['id']}"))
+          uploaded = {a["name"]: a["digest"] for a in release["assets"] if a["state"] == "uploaded"}
+          if uploaded != digests:
+              raise ValueError("The uploaded assets do not match the build.")
+          if release["draft"]:
+              gh("release", "edit", tag, "--draft=false")
