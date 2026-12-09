@@ -1,7 +1,7 @@
-"""Build a portable ZIP with a consistent snapshot of the active dictionary."""
+"""Build the Windows portable ZIP using the dictionary shipped in FindWord v0.4.0."""
+import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -11,9 +11,11 @@ from contextlib import closing
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'releases'
-NAME = 'FindWord-0.4.0-Portable'
-EXE = ROOT / 'dist/FindWord.exe'
-SOURCE_DB = Path(os.environ['LOCALAPPDATA']) / 'FindWord/dictionary.db'
+VERSION = '0.4.1'
+NAME = f'FindWord-{VERSION}-Portable'
+# Keep the public release's ECDICT attribution tied to the verified input files.
+DICTIONARY_SHA256 = '42a0c001347a20b68b28088e5b7eb4540c14114eb5815dfc876d347d03670fa5'
+DICTIONARY_LICENSE_SHA256 = '94aa2a1f6a17dc1adf325074026a2b39299b36feb263691cfe7a40f239e09906'
 
 
 def sha256(path):
@@ -21,53 +23,62 @@ def sha256(path):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--exe', type=Path, default=ROOT / 'dist/FindWord.exe',
+                        help='release executable (default: dist/FindWord.exe)')
+    parser.add_argument('--dictionary', required=True, type=Path,
+                        help='data/dictionary.db from the public FindWord v0.4.0 portable ZIP')
+    parser.add_argument('--dictionary-license', required=True, type=Path,
+                        help='ECDICT_LICENSE.txt from the same ZIP')
+    args = parser.parse_args()
     OUTPUT.mkdir(exist_ok=True)
-    # Verify executable exists and is reasonable size
-    if not EXE.exists():
-        raise RuntimeError(f'Release executable not found: {EXE}')
-    if EXE.stat().st_size < 1_000_000:
-        raise RuntimeError(f'Release executable suspiciously small: {EXE.stat().st_size} bytes')
-    exe_hash = sha256(EXE)
-    print(f'Packaging FindWord 0.4.0 (SHA-256: {exe_hash})')
+    if not args.exe.is_file() or args.exe.stat().st_size < 1_000_000:
+        parser.error(f'Expected a release executable at {args.exe}')
     with tempfile.TemporaryDirectory(prefix='package-', dir=str(OUTPUT)) as temp:
         stage = Path(temp).resolve()
-        assert stage.parent == OUTPUT.resolve()
         package = stage / NAME
         (package / 'app').mkdir(parents=True)
         (package / 'data').mkdir()
-        shutil.copy2(EXE, package / 'app/FindWord.exe')
+        target_exe = package / 'app/FindWord.exe'
+        shutil.copy2(args.exe, target_exe)
+        exe_hash = sha256(target_exe)
         target_db = package / 'data/dictionary.db'
-        with closing(sqlite3.connect(SOURCE_DB.as_uri() + '?mode=ro', uri=True)) as source:
-            tables = source.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-            if tables != [('entries',)]:
-                raise RuntimeError('Unexpected dictionary tables; inspect before sharing.')
-            with closing(sqlite3.connect(target_db)) as target:
-                source.backup(target)
-                if target.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
-                    raise RuntimeError('Dictionary integrity check failed.')
-                count = target.execute('SELECT COUNT(*) FROM entries').fetchone()[0]
-                for word in ['hello', 'function', 'manual', 'pointer', 'thread']:
-                    assert target.execute('SELECT translation FROM entries WHERE word=?', (word,)).fetchone()
+        target_license = package / 'ECDICT_LICENSE.txt'
+        for src, dest, expected in [(args.dictionary, target_db, DICTIONARY_SHA256),
+                                    (args.dictionary_license, target_license, DICTIONARY_LICENSE_SHA256)]:
+            shutil.copyfile(src, dest)
+            if sha256(dest) != expected:
+                raise ValueError(f'{src}: SHA-256 differs from the public v0.4.0 release.')
+        with closing(sqlite3.connect(target_db.as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
+            if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+                raise RuntimeError('Dictionary integrity check failed.')
+            count = db.execute('SELECT COUNT(*) FROM entries').fetchone()[0]
         (package / 'Start-FindWord.cmd').write_bytes(
             b'@echo off\r\nsetlocal\r\nstart "" "%~dp0app\\FindWord.exe" --data-dir "%~dp0data"\r\nexit /b\r\n')
         (package / 'data/settings.ini').write_text(
-            '[settings]\nhotkey=113\ncopyFallback=1\n', encoding='utf-16')
-        (package / '使用说明.txt').write_text(f'''FindWord 0.4.0 牛津书卷版 · Windows x64
+            '[settings]\nhotkey=113\ncopyFallback=1\nmouseButton=0\n', encoding='utf-16')
+        (package / '使用说明.txt').write_text(f'''FindWord {VERSION} 便携版 · Windows x64
 
 已内置 {count:,} 个英汉词条，Editorial 牛津书卷风界面，完全离线无需联网。
 
-✨ 核心特性
-• Editorial 牛津书卷风 UI - 暖米羊皮纸底色、牛津墨绿配色、Georgia 衬线词头
-• 极致轻量极速 - 单文件约 1.45 MB，查询中位数 0.91 ms，托盘静置 0% CPU / 1.69 MB 内存
-• 智能取词 - UI Automation 优先 + Ctrl+C 复制回退，完整支持文本/RTF/截图/Office 图元
-• 终端安全防护 - 自动识别终端窗口，绝不误发 Ctrl+C 中断进程
-• 学术阅读优化 - PDF 连字展开、跨行断词合并、英语词形还原（复数/过去式/分词自动查词根）
-
-🚀 开始使用
+开始使用
 1. 将整个 ZIP 解压到有写入权限的普通文件夹
 2. 双击根目录的 Start-FindWord.cmd（启动时命令窗口短暂闪过属正常）
-3. 程序驻留系统托盘；选中英文单词，按 F2 查词
-4. Esc 或点击浮窗外部关闭释义；右键托盘图标打开设置或退出
+3. 选中一个英文单词，例如 hello，按 F2 显示释义
+4. 按 Esc 或点击浮窗外部关闭释义。FindWord 图标在任务栏右下角的系统托盘，可展开隐藏图标查找
+
+设置鼠标侧键查词
+1. 右键 FindWord 托盘图标，选择“快捷键设置”
+2. 在“鼠标侧键”下拉框中选择“后退侧键（XButton1）”或“前进侧键（XButton2）”
+3. 点击“保存设置”，关闭设置窗口。选中 hello 后按刚绑定的侧键即可查看释义
+4. 绑定的侧键会接管原有的浏览器导航功能，另一枚侧键和键盘快捷键仍可使用
+5. 要恢复该侧键的导航功能，在下拉框中选择“关闭（默认）”并保存。侧键初始为关闭
+
+从旧便携版升级并保留词库与设置
+1. 右键旧版托盘图标，选择“退出”
+2. 将新版 ZIP 解压到另一个文件夹，备份旧版的 data 文件夹
+3. 将新版 app 文件夹中的 FindWord.exe 复制到旧版 app 文件夹，替换同名文件
+4. 双击旧版文件夹中的 Start-FindWord.cmd 启动，即可继续使用原来的词库和设置
 
 ⚙️ 重要说明
 • 请始终通过 Start-FindWord.cmd 启动，以使用包内词库
@@ -89,12 +100,10 @@ def main():
 • 自动识别 Git Bash / Windows Terminal / PuTTY / Xshell / WindTerm 等终端，不会误发中断信号
 • 只支持英文单词查中文，不提供整句翻译或 OCR
 
----
-FindWord 0.4.0 - 传承牛津书卷气质，书写本地词典新篇章
 ''', encoding='utf-8-sig')
-        shutil.copy2(ROOT / 'dist/ECDICT_LICENSE.txt', package / 'ECDICT_LICENSE.txt')
+        shutil.copyfile(ROOT / 'LICENSE', package / 'LICENSE')
         (package / '词库来源.txt').write_text(
-            '本包 data/dictionary.db 为用户当前使用的英汉词库快照。\n'
+            '本包沿用 FindWord v0.4.0 公开便携版内附的 ECDICT 词库。\n'
             f'词条数：{count:,}。包含单词、中文释义、音标和词性。\n'
             '来源：ECDICT，https://github.com/skywind3000/ECDICT\n'
             '原始整理版本：bc015ed2e24a7abef49fc6dbbb7fe32c1dadaf8b。\n'
@@ -104,17 +113,22 @@ FindWord 0.4.0 - 传承牛津书卷气质，书写本地词典新篇章
         files = {p.relative_to(package).as_posix(): sha256(p)
                  for p in package.rglob('*') if p.is_file()}
         (package / 'manifest.json').write_text(json.dumps(
-            {'version': '0.4.0', 'dictionaryEntries': count, 'exeSHA256': exe_hash, 'files': files},
+            {'version': VERSION, 'dictionaryEntries': count, 'exeSHA256': exe_hash, 'files': files},
             indent=2), encoding='utf-8')
         archive = OUTPUT / (NAME + '.zip')
-        with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        staged_archive = stage / archive.name
+        with zipfile.ZipFile(staged_archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for p in package.rglob('*'):
                 if p.is_file():
                     z.write(p, p.relative_to(stage).as_posix())
-        with zipfile.ZipFile(archive) as z:
-            assert z.testzip() is None
+        with zipfile.ZipFile(staged_archive) as z:
+            bad_member = z.testzip()
+            if bad_member:
+                raise RuntimeError(f'ZIP integrity check failed: {bad_member}')
             for name, digest in files.items():
-                assert hashlib.sha256(z.read(NAME + '/' + name)).hexdigest() == digest
+                if hashlib.sha256(z.read(NAME + '/' + name)).hexdigest() != digest:
+                    raise RuntimeError(f'ZIP member hash mismatch: {name}')
+        staged_archive.replace(archive)
         print(json.dumps({'archive': str(archive), 'bytes': archive.stat().st_size,
                           'entries': count, 'sha256': sha256(archive)}, indent=2))
 
